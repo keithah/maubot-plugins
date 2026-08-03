@@ -1,0 +1,14 @@
+maubot: 0.1.0
+id: org.keith.urlcache
+version: 1.0.0
+license: MIT
+modules:
+  - urlcache
+main_class: URLCacheBot
+database: true
+config: true
+webapp: true
+extra_files:
+  - base-config.yaml
+dependencies:
+  - aiohttp

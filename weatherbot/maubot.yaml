@@ -1,0 +1,13 @@
+maubot: 0.1.0
+id: org.keith.weatherbot
+version: 1.0.0
+license: MIT
+modules:
+  - weatherbot
+main_class: WeatherBot
+database: true
+config: true
+extra_files:
+  - base-config.yaml
+dependencies:
+  - aiohttp

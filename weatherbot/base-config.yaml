@@ -1,0 +1,7 @@
+weatherapi:
+  key: ""
+  endpoint: "https://api.weatherapi.com/v1/forecast.json"
+
+# Empty means any room the bot is in may use !weather.
+allowed_users: []
+allowed_rooms: []

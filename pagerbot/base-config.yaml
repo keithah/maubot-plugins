@@ -1,0 +1,22 @@
+sms_gate:
+  endpoint: https://api.sms-gate.app/3rdparty/v1/messages
+  username: ""
+  password: ""
+  device_id: ""
+  access_token: ""
+  refresh_token: ""
+  token_expires_at: ""
+
+matrix_media_base_url: ""
+inbound_room_id: ""
+webhook_secret: ""
+
+admins: []
+
+# Empty means anyone may page, subject to allowed_rooms.
+allowed_users: []
+
+# Empty means any room the bot is in may use !page, subject to allowed_users.
+allowed_rooms: []
+
+message_prefix: ""
