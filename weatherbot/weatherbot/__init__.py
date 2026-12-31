@@ -421,7 +421,7 @@ class WeatherBot(Plugin):
             "!weather -hourly 2d [location] - multi-day summary, up to 7d.\n\n"
             "Pager:\n"
             "!page users - list pager contacts.\n"
-            "!page username message - send an SMS page; success is silent.\n"
+            "!page username message - send an SMS page; reacts 👍 when it goes through, 👎 when it does not.\n"
             "!page add username phone - add/update a contact in a bot DM.\n"
             "!page add alias alias target - add/update a pager alias in a bot DM.\n"
             "!page remove username - remove a contact in a bot DM.\n"

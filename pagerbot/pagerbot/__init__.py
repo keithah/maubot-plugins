@@ -422,6 +422,16 @@ class PagerBot(Plugin):
             self.log.exception("Failed to fetch SMS state")
             return None, str(e)
 
+    async def _wait_for_terminal_state(self, message_id: str) -> tuple[str | None, str]:
+        state: str | None = None
+        detail = "Timed out waiting for SMS Gate to report a final state."
+        for _ in range(12):
+            state, detail = await self._get_message_state(message_id)
+            if state in ("Sent", "Delivered", "Failed"):
+                return state, detail
+            await asyncio.sleep(5)
+        return state, detail
+
     async def _wait_for_sent(self, message_id: str) -> tuple[bool, str]:
         for _ in range(12):
             state, detail = await self._get_message_state(message_id)
@@ -885,17 +895,25 @@ class PagerBot(Plugin):
         if prefix:
             sms_text = f"{prefix} {sms_text}"
         ok, detail = await self._send_sms(phone_number, sms_text)
-        if ok:
-            state = detail.state.value
-            if state == "Failed":
-                await self._send_text(evt, f"Failed to page {username}: SMS Gate reported Failed.")
+        if not ok:
+            self.log.warning(f"SMS send failed for {username}: {detail}")
+            await self._send_text(evt, f"Failed to page {username}: {detail}")
+            await self._react(evt, "👎")
+            return
+        state = detail.state.value
+        if state not in ("Sent", "Delivered", "Failed"):
+            # send() returns before the server has sent or delivered; poll for the terminal state.
+            state, detail_text = await self._wait_for_terminal_state(detail.id)
+            if state not in ("Sent", "Delivered"):
+                self.log.warning(f"Page to {username} did not go through: state={state} detail={detail_text}")
+                await self._send_text(evt, f"Failed to page {username}: {detail_text}")
                 await self._react(evt, "👎")
                 return
-            await self._react(evt, "👍")
+        if state == "Failed":
+            await self._send_text(evt, f"Failed to page {username}: SMS Gate reported Failed.")
+            await self._react(evt, "👎")
             return
-        self.log.warning(f"SMS send failed for {username}: {detail}")
-        await self._send_text(evt, f"Failed to page {username}: {detail}")
-        await self._react(evt, "👎")
+        await self._react(evt, "👍")
 
     async def _help(self, evt: MessageEvent) -> None:
         help_text = (
