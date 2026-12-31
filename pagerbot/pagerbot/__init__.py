@@ -249,6 +249,12 @@ class PagerBot(Plugin):
     async def _send_text(self, evt: MessageEvent, body: str) -> None:
         await evt.respond(TextMessageEventContent(msgtype=MessageType.TEXT, body=body), reply=True)
 
+    async def _react(self, evt: MessageEvent, reaction: str) -> None:
+        try:
+            await evt.react(reaction)
+        except Exception as e:
+            self.log.debug(f"Could not react with {reaction} to {evt.event_id}: {e}")
+
     async def _is_dm(self, evt: MessageEvent) -> bool:
         try:
             members = await self.client.get_joined_members(evt.room_id)
@@ -845,26 +851,31 @@ class PagerBot(Plugin):
 
     async def _page_contact(self, evt: MessageEvent, args_text: str) -> None:
         if not await self._require_page_permission(evt):
+            await self._react(evt, "👎")
             return
         if not self._sms_config_ok():
             await self._send_text(evt, "SMS Gate username/password are not configured.")
+            await self._react(evt, "👎")
             return
 
         parts = args_text.split(" ", 1)
         media_url = self._media_url(evt)
         if len(parts) != 2 and not media_url:
             await self._send_text(evt, "Usage: !page username message")
+            await self._react(evt, "👎")
             return
 
         username = self._normalize_username(parts[0])
         message = parts[1].strip() if len(parts) == 2 else "sent an attachment"
         if not username or not message:
             await self._send_text(evt, "Usage: !page username message")
+            await self._react(evt, "👎")
             return
 
         phone_number = self.db.get_contact(username)
         if not phone_number:
             await self._send_text(evt, f"No pager contact named {username}. Use !page users to list contacts.")
+            await self._react(evt, "👎")
             return
 
         prefix = self.config["message_prefix"]
@@ -878,10 +889,13 @@ class PagerBot(Plugin):
             state = detail.state.value
             if state == "Failed":
                 await self._send_text(evt, f"Failed to page {username}: SMS Gate reported Failed.")
+                await self._react(evt, "👎")
                 return
-        else:
-            self.log.warning(f"SMS send failed for {username}: {detail}")
-            await self._send_text(evt, f"Failed to page {username}: {detail}")
+            await self._react(evt, "👍")
+            return
+        self.log.warning(f"SMS send failed for {username}: {detail}")
+        await self._send_text(evt, f"Failed to page {username}: {detail}")
+        await self._react(evt, "👎")
 
     async def _help(self, evt: MessageEvent) -> None:
         help_text = (

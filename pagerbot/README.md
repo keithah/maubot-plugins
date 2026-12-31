@@ -4,7 +4,7 @@ Maubot plugin for sending SMS pages from Matrix through [SMS Gateway for Android
 
 ## Features
 
-- Sends SMS messages with `!page username message`.
+- Sends SMS messages with `!page username message`, reacting 👍 when the page goes through and 👎 when it does not.
 - Stores pager contacts and aliases in the maubot plugin database.
 - Supports `!page add alias alias target`.
 - Restricts admin actions to configured Matrix users and bot DMs.
