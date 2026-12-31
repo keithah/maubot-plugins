@@ -164,7 +164,57 @@ class PagerBotReactionTest(unittest.TestCase):
         self.assertEqual(len(evt.responses), 1)
         self.assertIn("Failed to page bob", evt.responses[0]["body"])
 
-    def test_thumbs_down_when_send_raises(self):
+    def test_thumbs_down_when_poll_times_out(self):
+        bot = self._bot()
+        bot._send_sms = _make_async((True, _FakeState("Pending")))
+        bot._wait_for_terminal_state = _make_async(("Pending", "Pending"))
+        evt = _FakeEvt()
+        self._run(bot, evt)
+        self.assertEqual(evt.reactions, ["👎"])
+        self.assertIn("Could not confirm", evt.responses[0]["body"])
+
+    def test_thumbs_down_when_send_returns_failed_state(self):
+        bot = self._bot()
+        bot._send_sms = _make_async((True, _FakeState("Failed")))
+        evt = _FakeEvt()
+        self._run(bot, evt)
+        self.assertEqual(evt.reactions, ["👎"])
+
+    def test_thumbs_up_when_send_returns_sent_state(self):
+        bot = self._bot()
+        bot._send_sms = _make_async((True, _FakeState("Sent")))
+        evt = _FakeEvt()
+        self._run(bot, evt)
+        self.assertEqual(evt.reactions, ["👍"])
+
+    def test_poll_loop_returns_sent_without_stubbing_wait(self):
+        bot = self._bot()
+        states = iter([("Pending", "Pending"), ("Pending", "Pending"), ("Sent", "Sent")])
+        bot._get_message_state = _make_async_sequence(states)
+        sleeps = []
+        original_sleep = self.module.asyncio.sleep
+        self.module.asyncio.sleep = _make_async_capture(sleeps)
+        try:
+            state, detail = asyncio.run(bot._wait_for_terminal_state("msg-1"))
+        finally:
+            self.module.asyncio.sleep = original_sleep
+        self.assertEqual((state, detail), ("Sent", "Sent"))
+        self.assertEqual(len(sleeps), 2)
+
+    def test_poll_loop_stops_after_last_attempt_without_sleeping(self):
+        bot = self._bot()
+        bot._get_message_state = _make_async(("Pending", "Pending"))
+        sleeps = []
+        original_sleep = self.module.asyncio.sleep
+        self.module.asyncio.sleep = _make_async_capture(sleeps)
+        try:
+            state, detail = asyncio.run(bot._wait_for_terminal_state("msg-1"))
+        finally:
+            self.module.asyncio.sleep = original_sleep
+        self.assertEqual((state, detail), ("Pending", "Pending"))
+        self.assertEqual(len(sleeps), 11)
+
+    def test_thumbs_down_when_send_returns_error(self):
         bot = self._bot()
         bot._send_sms = _make_async((False, "boom"))
         evt = _FakeEvt()
@@ -200,6 +250,18 @@ class PagerBotReactionTest(unittest.TestCase):
 def _make_async(value):
     async def _fn(*args, **kwargs):
         return value
+    return _fn
+
+
+def _make_async_sequence(iterator):
+    async def _fn(*args, **kwargs):
+        return next(iterator)
+    return _fn
+
+
+def _make_async_capture(calls):
+    async def _fn(delay):
+        calls.append(delay)
     return _fn
 
 

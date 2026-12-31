@@ -423,13 +423,18 @@ class PagerBot(Plugin):
             return None, str(e)
 
     async def _wait_for_terminal_state(self, message_id: str) -> tuple[str | None, str]:
+        """Poll SMS Gate until it reports Sent, Delivered or Failed, or the attempts run out.
+
+        On timeout the last observed state is returned (which may be non-terminal or None).
+        """
         state: str | None = None
-        detail = "Timed out waiting for SMS Gate to report a final state."
-        for _ in range(12):
+        detail = ""
+        for attempt in range(12):
             state, detail = await self._get_message_state(message_id)
             if state in ("Sent", "Delivered", "Failed"):
                 return state, detail
-            await asyncio.sleep(5)
+            if attempt < 11:
+                await asyncio.sleep(5)
         return state, detail
 
     async def _wait_for_sent(self, message_id: str) -> tuple[bool, str]:
@@ -904,9 +909,17 @@ class PagerBot(Plugin):
         if state not in ("Sent", "Delivered", "Failed"):
             # send() returns before the server has sent or delivered; poll for the terminal state.
             state, detail_text = await self._wait_for_terminal_state(detail.id)
-            if state not in ("Sent", "Delivered"):
-                self.log.warning(f"Page to {username} did not go through: state={state} detail={detail_text}")
+            if state == "Failed":
+                self.log.warning(f"Page to {username} failed: {detail_text}")
                 await self._send_text(evt, f"Failed to page {username}: {detail_text}")
+                await self._react(evt, "👎")
+                return
+            if state not in ("Sent", "Delivered"):
+                self.log.warning(f"Page to {username} was not confirmed: last state={state} detail={detail_text}")
+                await self._send_text(
+                    evt,
+                    f"Could not confirm the page to {username} went through: SMS Gate last reported {state or 'nothing'}.",
+                )
                 await self._react(evt, "👎")
                 return
         if state == "Failed":
@@ -919,7 +932,7 @@ class PagerBot(Plugin):
         help_text = (
             "Pager commands:\n\n"
             "!page users\n"
-            "!page username message\n"
+            "!page username message (reacts 👍 when the page goes through, 👎 when it does not)\n"
             "!page add username +15551234567 (admin DM only)\n"
             "!page add alias alias target (admin DM only)\n"
             "!page remove username (admin DM only)\n"
